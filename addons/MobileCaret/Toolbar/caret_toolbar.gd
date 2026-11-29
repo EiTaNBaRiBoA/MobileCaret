@@ -660,20 +660,27 @@ func _page_of(entries: Array[Dictionary], available: float, rows: int) -> Array[
 	var next: Dictionary = _entry(ITEM_PAGE_NEXT, text_page_next)
 	var pages: Array = []
 	if rows > 1:
-		# Cells of one width, as many across as fit, `rows` rows a page.
-		var cell: float = maxf(_panel.cell_width(prev), _panel.cell_width(next))
-		for entry: Dictionary in entries:
-			cell = maxf(cell, _panel.cell_width(entry))
-		var capacity: int = maxi(1, int(available / cell)) * rows
-		if entries.size() <= capacity:
+		# A grid (caret_toolbar_panel.grid), `rows` rows a page: each page takes as many buttons as
+		# fit with back, ‹ and › (› when more follow).
+		if int(_panel.grid(entries, available)["rows"]) <= rows:
 			return entries
 		var i: int = 0
 		while i < rest.size():
-			var slots: int = capacity - fixed.size() - (1 if not pages.is_empty() else 0)
-			var take: int = slots if rest.size() - i <= slots else slots - 1
-			take = maxi(1, take)
-			pages.append(rest.slice(i, i + take))
-			i += take
+			var head: Array[Dictionary] = fixed.duplicate()
+			if not pages.is_empty():
+				head.append(prev)
+			var page: Array[Dictionary] = []
+			while i < rest.size():
+				var trial: Array[Dictionary] = head.duplicate()
+				trial.append_array(page)
+				trial.append(rest[i])
+				if i + 1 < rest.size():
+					trial.append(next)
+				if not page.is_empty() and int(_panel.grid(trial, available)["rows"]) > rows:
+					break
+				page.append(rest[i])
+				i += 1
+			pages.append(page)
 	else:
 		var total: float = 0.0
 		for entry: Dictionary in entries:

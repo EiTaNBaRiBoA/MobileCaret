@@ -62,17 +62,15 @@ func relayout() -> void:
 	var bar_size: Vector2 = Vector2(total, bar_height)
 	rows = 1
 	if max_width > 0.0 and total > max_width and items.size() > 1:
-		# A grid: as many cells across as fit, the rows filled evenly (24 buttons in 5 columns
-		# would leave 4 in the last row; 5 rows of 5 and 4 keep them even).
-		var cell: float = 0.0
-		for item: Dictionary in items:
-			cell = maxf(cell, cell_width(item))
-		var columns: int = clampi(int(max_width / cell), 1, items.size())
-		rows = ceili(float(items.size()) / columns)
-		columns = ceili(float(items.size()) / rows)
+		# A grid (see grid()).
+		var layout: Dictionary = grid(items, max_width)
+		var cell: float = layout["cell"]
+		var spans: Array[int] = layout["spans"]
+		var places: Array[Vector2i] = layout["places"]
+		rows = layout["rows"]
 		for i: int in items.size():
-			items[i]["rect"] = Rect2((i % columns) * cell, floori(float(i) / columns) * bar_height, cell, bar_height)
-		bar_size = Vector2(columns * cell, rows * bar_height)
+			items[i]["rect"] = Rect2(places[i].x * cell, places[i].y * bar_height, spans[i] * cell, bar_height)
+		bar_size = Vector2(int(layout["columns"]) * cell, rows * bar_height)
 	else:
 		var x: float = 0.0
 		for i: int in items.size():
@@ -82,6 +80,51 @@ func relayout() -> void:
 	custom_minimum_size = bar_size
 	size = bar_size
 	queue_redraw()
+
+# How these buttons lie in a grid at most `width` wide: cells of one width, as many across as fit,
+# a button wider than a cell spanning as many cells as it needs, the rows filled evenly (24 buttons
+# in 5 columns would leave 4 in the last row; 5 rows of 5 and 4 keep them even). The cell is as
+# wide as most buttons need (the widest of the narrower half): when it was as wide as the widest
+# button, one long word ("Functions" among √ and log) made every cell that wide, and a menu of
+# ten took three rows. Returns cell (width), columns, rows, spans (cells per button) and places
+# (column and row of each button).
+func grid(entries: Array[Dictionary], width: float) -> Dictionary:
+	var widths: Array[float] = []
+	for entry: Dictionary in entries:
+		widths.append(cell_width(entry))
+	var sorted: Array[float] = widths.duplicate()
+	sorted.sort()
+	var cell: float = sorted[floori((sorted.size() - 1) * 0.5)] if not sorted.is_empty() else 1.0
+	cell = maxf(cell, 1.0)
+	var most: int = maxi(1, int(width / cell))
+	var spans: Array[int] = []
+	for w: float in widths:
+		spans.append(clampi(ceili(w / cell - 0.001), 1, most))
+	var best: Dictionary = _place_cells(spans, most)
+	# Fewer columns while the rows stay as many: the rows come out even.
+	for columns: int in range(most - 1, 0, -1):
+		var fewer: Dictionary = _place_cells(spans, columns)
+		if fewer.is_empty() or int(fewer["rows"]) > int(best["rows"]):
+			break
+		best = fewer
+	best["cell"] = cell
+	best["spans"] = spans
+	return best
+
+# Places cells of these spans left to right in rows of `columns`; empty when one does not fit.
+func _place_cells(spans: Array[int], columns: int) -> Dictionary:
+	var places: Array[Vector2i] = []
+	var column: int = 0
+	var row: int = 0
+	for span: int in spans:
+		if span > columns:
+			return {}
+		if column + span > columns:
+			column = 0
+			row += 1
+		places.append(Vector2i(column, row))
+		column += span
+	return {"columns": columns, "rows": row + 1, "places": places}
 
 # The width a button takes in one row: its text (and icon) and its padding.
 func button_width(item: Dictionary) -> float:

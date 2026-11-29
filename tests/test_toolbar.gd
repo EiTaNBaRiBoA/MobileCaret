@@ -1336,8 +1336,36 @@ func _test_grid_submenu() -> void:
 	for id: StringName in _row_ids():
 		few_tops[int(round(_toolbar.get_button_rect(id).position.y))] = true
 	_check(few_tops.size() == 1 and _row_ids().size() == 4, "a short submenu is one row")
+	# Short labels and two long ones (an Insert menu: a/b, √, log... then "Functions" and
+	# "Symbols"): the long ones span more cells, the cells stay as wide as the short ones need,
+	# and the menu keeps to 2 rows with no pages (cells as wide as the longest made it page).
+	var mixed: Array = []
+	for i: int in columns:
+		mixed.append({"id": StringName("short_%d" % i), "text": "a%d" % i})
+	mixed.append({"id": &"long_1", "text": "A long label one"})
+	mixed.append({"id": &"long_2", "text": "A long label two"})
+	_toolbar.add_item(&"mixed", "Mixed", 0, Callable(), mixed)
+	_toolbar.show_for_caret()
+	await _wait_toolbar(true)
+	_toolbar.open_submenu(&"mixed")
+	await _frames(3)
+	var mixed_ids: Array[StringName] = _row_ids()
+	var mixed_tops: Dictionary = {}
+	var overlap: bool = false
+	var rects: Array[Rect2] = []
+	for id: StringName in mixed_ids:
+		var r: Rect2 = _toolbar.get_button_rect(id)
+		mixed_tops[int(round(r.position.y))] = true
+		for other: Rect2 in rects:
+			if other.grow(-0.5).intersects(r.grow(-0.5)):
+				overlap = true
+		rects.append(r)
+	var short_w: float = _toolbar.get_button_rect(&"short_0").size.x
+	var long_w: float = _toolbar.get_button_rect(&"long_1").size.x
+	_check(mixed_tops.size() <= 2 and not (&"page_next" in mixed_ids) and mixed_ids.size() == columns + 3, "short labels with two long ones keep to 2 rows, no pages (%d rows, %d buttons)" % [mixed_tops.size(), mixed_ids.size()])
+	_check(long_w > short_w * 1.5 and not overlap and bounds.encloses(_toolbar.get_toolbar_rect()), "a long label spans more cells than a short one, nothing overlaps, all on screen (%.0f, %.0f)" % [long_w, short_w])
 	_toolbar.open_submenu(&"")
-	for id: StringName in [&"many", &"two", &"few"]:
+	for id: StringName in [&"many", &"two", &"few", &"mixed"]:
 		_toolbar.remove_item(id)
 	# The main row stays one row: buttons that do not fit go to pages of one row.
 	for i: int in 30:
