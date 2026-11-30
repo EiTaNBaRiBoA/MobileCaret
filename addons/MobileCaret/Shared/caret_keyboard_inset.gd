@@ -31,16 +31,29 @@ signal insets_changed(top: float, bottom: float, keyboard: float)
 ## How long (ms) the keyboard still counts as open after it was last seen: Android may hide it just
 ## before a back gesture reaches the app, which should then only close the keyboard.
 @export var open_grace_ms: int = 400
+## Android: Godot sets the keyboard's height back to 0 only from the closing animation, so a keyboard
+## that goes away without one (the app sent to the background with it up) kept its height, and the
+## targets kept ending half way up an empty screen. While Godot reports a keyboard, the inset asks
+## Android whether one is shown; once Android has said "not shown" for this long (ms; the closing
+## animation lowers the height on its own meanwhile), the keyboard counts as closed. Negative: trust
+## Godot alone.
+@export var stale_keyboard_ms: int = 500
 ## Tests: a keyboard of this height (in the targets' units) and a safe area of these insets, instead
 ## of the device's. Negative: the device's.
 var simulate_keyboard_height: float = -1.0
 var simulate_safe_area: Vector2 = Vector2(-1.0, -1.0)
+## Tests: what Android says about the keyboard: 1 shown, 0 not shown, negative: ask the device
+## (a desktop, or an Android that cannot say, counts as shown, so Godot's height is used).
+var simulate_ime_shown: int = -1
 
 var _top: float = 0.0
 var _bottom: float = 0.0
 var _keyboard: float = 0.0
 var _seen_ms: int = -100000
 var _applied: bool = false
+var _hidden_since_ms: int = -1
+var _ime_asked_ms: int = -100000
+var _ime_answer: bool = true
 
 
 func _ready() -> void:
@@ -87,6 +100,8 @@ func update() -> void:
 		keyboard = simulate_keyboard_height
 	elif not simulated and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		keyboard = float(DisplayServer.virtual_keyboard_get_height()) / scale
+	if keyboard > 0.0 and _keyboard_is_stale():
+		keyboard = 0.0
 	if keyboard > 0.0:
 		_seen_ms = Time.get_ticks_msec()
 	var keyboard_changed: bool = not is_equal_approx(keyboard, _keyboard)
@@ -148,6 +163,61 @@ func scroll_focus_into_view() -> void:
 			(node as ScrollContainer).ensure_control_visible(focused)
 			return
 		node = node.get_parent()
+
+
+# True when Godot reports a keyboard that Android has not shown for stale_keyboard_ms.
+func _keyboard_is_stale() -> bool:
+	if stale_keyboard_ms < 0:
+		return false
+	var shown: bool = _ime_shown()
+	var now: int = Time.get_ticks_msec()
+	if shown:
+		_hidden_since_ms = -1
+		return false
+	if _hidden_since_ms < 0:
+		_hidden_since_ms = now
+	return now - _hidden_since_ms >= stale_keyboard_ms
+
+
+# Whether Android shows a keyboard (asked at most every 100 ms). True where it cannot say.
+func _ime_shown() -> bool:
+	if simulate_ime_shown >= 0:
+		return simulate_ime_shown == 1
+	if OS.get_name() != "Android" or not Engine.has_singleton("AndroidRuntime"):
+		return true
+	var now: int = Time.get_ticks_msec()
+	if now - _ime_asked_ms < 100:
+		return _ime_answer
+	_ime_asked_ms = now
+	_ime_answer = _ime_answer_from(_ask_android_ime())
+	return _ime_answer
+
+
+## Android's answer as the Java bridge gives it: a Java boolean arrives as 1 or 0 (an int), not as a
+## bool. Anything else (null: the call failed) counts as shown, so Godot's height is used.
+static func _ime_answer_from(answer: Variant) -> bool:
+	if answer is bool:
+		return answer
+	if answer is int:
+		return answer != 0
+	return true
+
+
+# Android's own answer (WindowInsets.isVisible(ime), Android 11 and later), or null. A call the Java
+# bridge refuses ends this function early with null, which counts as "cannot say".
+func _ask_android_ime() -> Variant:
+	var activity: Variant = Engine.get_singleton("AndroidRuntime").getActivity()
+	if activity == null:
+		return null
+	var insets: Variant = activity.getWindow().getDecorView().getRootWindowInsets()
+	if insets == null:
+		JavaClassWrapper.get_exception()
+		return null
+	var ime_type: int = 8   # WindowInsets.Type.ime()
+	var shown: Variant = insets.isVisible(ime_type)
+	if JavaClassWrapper.get_exception() != null:
+		return null
+	return shown
 
 
 func _is_text_control(control: Control) -> bool:

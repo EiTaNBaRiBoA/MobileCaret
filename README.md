@@ -354,10 +354,12 @@ if inset.is_keyboard_open():         # a text control has the focus and the keyb
 | `keep_focus_visible`, `focus_delay` | Scroll the focused field into sight after the keyboard opens or changes height (default on, after 0.05 s). |
 | `only_on_mobile` | Work only on Android and iOS (default on). |
 | `open_grace_ms` | How long the keyboard still counts as open after it closed (default 400 ms): Android may hide it just before a back gesture reaches the app, which should then only close the keyboard. |
+| `stale_keyboard_ms` | Android: Godot sets the keyboard's height back to 0 only from the keyboard's closing animation, so a keyboard that goes away without one kept its height, and the targets kept ending half way up an empty screen. While Godot reports a keyboard, the inset asks Android itself (`WindowInsets.isVisible(ime)`, Android 11 and later, through the Java bridge, at most every 100 ms); once Android has said "not shown" this long (default 500 ms; the closing animation lowers the height on its own meanwhile), the keyboard counts as closed. Negative: trust Godot alone. Where Android cannot answer, Godot's height is used. |
 | `insets_changed(top, bottom, keyboard)` | Emitted when any of them changes, in the targets' own units. |
 | `get_keyboard_height()`, `get_safe_insets()`, `get_bottom_lift()`, `get_uncovered_bar()` | The keyboard's height; the safe-area insets; how far the targets end above the bottom edge; the part of the navigation bar the keyboard leaves uncovered (for a sheet that reaches the bottom edge). |
 | `is_keyboard_open()` | A text control (a `LineEdit`, a `TextEdit` or a custom control with a caret delegate) has the focus and the keyboard is up, or was a moment ago. |
 | `simulate_keyboard_height`, `simulate_safe_area` | For tests: a keyboard and bars of these sizes instead of the device's (negative: the device's). |
+| `simulate_ime_shown` | For tests: what Android says about the keyboard (1 shown, 0 not shown; negative: ask the device). |
 
 ## Tests
 

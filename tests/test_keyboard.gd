@@ -16,6 +16,7 @@ func _ready() -> void:
 	await _test_default_target_and_signal()
 	await _test_focus_into_view()
 	await _test_keyboard_open()
+	await _test_stale_keyboard()
 	print("\n%d checks, %d failures" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -167,6 +168,43 @@ func _test_keyboard_open() -> void:
 	await _frames(2)
 	button.grab_focus()
 	_check(not inset.is_keyboard_open(), "the focus on a button: not typing, so not open")
+	inset.queue_free()
+	screens.queue_free()
+	await _frames(1)
+
+
+# Godot on Android keeps the keyboard's last height when the keyboard goes away without its closing
+# animation (the app sent to the background with it up): the screens ended half way up an empty
+# phone screen. Android itself says whether a keyboard is shown; a height it has not shown for a
+# while is dropped.
+func _test_stale_keyboard() -> void:
+	var screens: Control = _full_rect()
+	var inset: caret_keyboard_inset = caret_keyboard_inset.new()
+	inset.targets = [screens]
+	inset.keep_focus_visible = false
+	add_child(inset)
+	inset.simulate_keyboard_height = 300.0
+	inset.simulate_ime_shown = 1
+	await _frames(2)
+	_check(is_equal_approx(screens.offset_bottom, -300.0), "Godot and Android both report the keyboard: the screens end above it")
+	inset.stale_keyboard_ms = 200
+	inset.simulate_ime_shown = 0
+	await _frames(2)
+	_check(is_equal_approx(screens.offset_bottom, -300.0), "Android has just said 'not shown': the height is kept a moment (its closing animation lowers it)")
+	await get_tree().create_timer(0.3).timeout
+	await _frames(2)
+	_check(is_zero_approx(screens.offset_bottom) and is_zero_approx(inset.get_keyboard_height()), "Godot still reports 300 but Android shows no keyboard: the screens reach the bottom again (%.0f)" % screens.offset_bottom)
+	inset.simulate_ime_shown = 1
+	await _frames(2)
+	_check(is_equal_approx(screens.offset_bottom, -300.0), "the keyboard is shown again: the screens end above it again")
+	inset.stale_keyboard_ms = -1
+	inset.simulate_ime_shown = 0
+	await get_tree().create_timer(0.3).timeout
+	await _frames(2)
+	_check(is_equal_approx(screens.offset_bottom, -300.0), "stale_keyboard_ms negative: Godot's height alone counts")
+	# the Java bridge gives Android's boolean as 1 or 0 (seen on a phone): 0 is "not shown"
+	_check(caret_keyboard_inset._ime_answer_from(0) == false and caret_keyboard_inset._ime_answer_from(1) == true, "Android's answer as the bridge gives it: 0 not shown, 1 shown")
+	_check(caret_keyboard_inset._ime_answer_from(false) == false and caret_keyboard_inset._ime_answer_from(null) == true, "a bool counts as is; no answer (a failed call) counts as shown")
 	inset.queue_free()
 	screens.queue_free()
 	await _frames(1)
