@@ -323,7 +323,7 @@ its checks.
 
 ## Compatibility
 
-* Built and tested with Godot 4.7.
+* Built and tested with Godot 4.7, and with 4.8 rc1 since 2026-11-30.
 * Handles respond to mouse input, so touch must be emulated as mouse input.
 
 ## Contributions
