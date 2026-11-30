@@ -106,6 +106,7 @@ func _ready() -> void:
 	await _test_control_items_and_submenus()
 	await _test_nested_submenus()
 	await _test_drag_rect()
+	await _test_finger_drag_in_scroll()
 
 	DisplayServer.clipboard_set(_saved_clipboard)
 	print("\n%d checks, %d failures" % [_checks, _failures])
@@ -207,6 +208,78 @@ func _tip_of(field: CustomField, column: int) -> Vector2:
 
 #endregion
 
+
+# A finger dragging a handle of text in a scrolling page, as a phone sends it: touch events, and the
+# mouse events Godot makes from them. Since Godot 4.8 a ScrollContainer scrolls on the touch events,
+# and on a phone the page scrolled under the dragged handle, so the handle never moved (checked on
+# the phone: this PC test does not scroll during a handle drag even without the fix, so it guards
+# the other half: a finger elsewhere on the page must still scroll it). The field passes touches on
+# to the page, as text in a scrolling page does (a swipe on it scrolls).
+func _test_finger_drag_in_scroll() -> void:
+	print("\n== A finger dragging a handle in a scrolling page")
+	await _reset()
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.position = Vector2(40.0, 200.0)
+	scroll.size = Vector2(600.0, 300.0)
+	_root.add_child(scroll)
+	var box: VBoxContainer = VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	var top: Control = Control.new()
+	top.custom_minimum_size = Vector2(0.0, 60.0)
+	top.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(top)
+	var field: CustomField = CustomField.new()
+	field.text = "one two three"
+	field.custom_minimum_size = Vector2(560.0, 60.0)
+	field.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(field)
+	var bottom: Control = Control.new()
+	bottom.custom_minimum_size = Vector2(0.0, 600.0)
+	bottom.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(bottom)
+	await _frames(3)
+	field.grab_focus()
+	field.anchor = 0
+	field.caret = 3
+	await _frames(4)
+	# down and along, as on the phone: the handle follows the finger along the one-line field
+	await _finger_drag_handle_to(_handle(1), _tip_of(field, 7) + Vector2(0.0, 150.0))
+	_check(scroll.scroll_vertical == 0, "the page does not scroll while a finger drags a handle down (scrolled to %d)" % scroll.scroll_vertical)
+	_check(field.anchor == 0 and field.caret == 7, "a finger dragging the end handle widens the selection (anchor %d caret %d)" % [field.anchor, field.caret])
+	# a finger elsewhere on the page still scrolls it (only a finger on a handle is taken)
+	var start: Vector2 = field.get_global_rect().get_center() + Vector2(0.0, 80.0)
+	await _finger_drag(start, start + Vector2(0.0, -150.0))
+	_check(scroll.scroll_vertical > 0, "a finger swiping the page still scrolls it (scrolled to %d)" % scroll.scroll_vertical)
+	field.release_focus()
+	await _frames(3)
+
+func _finger_drag_handle_to(handle: caret_indicator, target_tip: Vector2) -> void:
+	var start: Vector2 = handle.global_position + handle.size * 0.5
+	await _finger_drag(start, start + target_tip - handle.get_tip())
+
+# Touch events only; Godot makes the mouse events from them (emulate_mouse_from_touch).
+func _finger_drag(from: Vector2, to: Vector2) -> void:
+	var down: InputEventScreenTouch = InputEventScreenTouch.new()
+	down.position = _to_window(from)
+	down.pressed = true
+	Input.parse_input_event(down)
+	await _frames(1)
+	var last: Vector2 = from
+	for i: int in range(1, 7):
+		var at: Vector2 = from.lerp(to, float(i) / 6.0)
+		var drag: InputEventScreenDrag = InputEventScreenDrag.new()
+		drag.position = _to_window(at)
+		drag.relative = _to_window(at) - _to_window(last)
+		Input.parse_input_event(drag)
+		last = at
+		await _frames(1)
+	await _frames(3)
+	var up: InputEventScreenTouch = InputEventScreenTouch.new()
+	up.position = _to_window(to)
+	up.pressed = false
+	Input.parse_input_event(up)
+	await _frames(2)
 
 func _test_lookup() -> void:
 	print("\n== Which controls get an adapter")

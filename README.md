@@ -29,7 +29,7 @@ The optional floating Cut / Copy / Paste / Select all toolbar:
 * **Draggable caret handle:** a handle appears under the caret; drag it to move the caret.
 * **Selection handles:** when text is selected, two handles mark the start and end. Drag either one to adjust the selection, and they can cross over each other.
 * **Long-press to select a word.** In a control whose drag widens the selection, moving the finger on after the long press widens it, and lifting the finger keeps the wider selection.
-* **Smooth dragging:** the handle follows your finger while the caret snaps to the nearest character. Dragging past the edge of a control scrolls it. A handle that is pressed but not moved yet stays where it is, and both handles keep pointing outward.
+* **Smooth dragging:** the handle follows your finger while the caret snaps to the nearest character. Dragging past the edge of a control scrolls it. A finger on a handle does not scroll the page around the control (its touch events are taken too: since Godot 4.8 a `ScrollContainer` scrolls on those, not on the mouse events Godot makes from them). A handle that is pressed but not moved yet stays where it is, and both handles keep pointing outward.
 * **Floating toolbar (optional):** an Android-style Cut / Copy / Paste / Select all bar above the selection. It lives in its own folder, nothing else depends on it, and it can be switched on and off from code.
 * **Auto-fading caret handle:** the single caret handle fades out after a few seconds of inactivity and returns when you tap or move the caret. Selection handles stay visible.
 * **Native caret hiding:** optionally hide Godot's own thin caret while a handle is shown, or only while dragging.
@@ -377,7 +377,7 @@ its checks.
 
 ## Compatibility
 
-* Built and tested with Godot 4.7.
+* Built and tested with Godot 4.7, and with 4.8 rc1 since 2026-11-30.
 * Handles respond to mouse input, so touch must be emulated as mouse input.
 
 ## Contributions

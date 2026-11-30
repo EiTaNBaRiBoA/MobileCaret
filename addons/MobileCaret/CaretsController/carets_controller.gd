@@ -100,6 +100,8 @@ var _drag_moved: bool = false
 var _drag_grab_offset: Vector2 = Vector2.ZERO
 
 var _pressing: bool = false
+# The finger (touch index 0) came down on a handle: its touch events are taken until it lifts.
+var _touch_on_handle: bool = false
 # A press outside the focused control that may release its focus when it ends as a tap.
 var _outside_press: bool = false
 var _outside_press_position: Vector2 = Vector2.ZERO
@@ -403,6 +405,20 @@ func _input(event: InputEvent) -> void:
 # a non-text control would make the text control lose focus (and its selection).
 func _handle_input(event: InputEvent, event_viewport: Viewport) -> void:
 	if _adapter == null or _active == null or event_viewport != _active.viewport:
+		return
+	# The finger's own touch events, which Godot sends beside the mouse events it makes from them:
+	# since Godot 4.8 a ScrollContainer scrolls on these (not on the mouse events), so while a handle
+	# is held they are taken too, or the page scrolled under the dragged handle and it never moved.
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		var finger: int = (event as InputEventScreenTouch).index if event is InputEventScreenTouch else (event as InputEventScreenDrag).index
+		if finger != 0:
+			return
+		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+			_touch_on_handle = _drag_handle != null or _handle_at((event as InputEventScreenTouch).position) != null
+		if _touch_on_handle or _drag_handle != null:
+			event_viewport.set_input_as_handled()
+		if event is InputEventScreenTouch and not (event as InputEventScreenTouch).pressed:
+			_touch_on_handle = false
 		return
 	if event is InputEventMouseButton:
 		var button: InputEventMouseButton = event
