@@ -1154,7 +1154,7 @@ func _test_image_menu_with_text() -> void:
 	await _frames(3)
 	var on_word: Vector2 = view.global_position + Vector2(50.0, 35.0)
 	_check(menu.has_text_at(Vector2(50.0, 35.0)) and not menu.has_text_at(Vector2(250.0, 120.0)), "has_text_at: the delegate tells where the view's text is")
-	# A view that takes the focus on a click (MathDisplayGD's plot does): a tap only focuses it. It
+	# A view that takes the focus on a click (a plot view, for one): a tap only focuses it. It
 	# showed a bare caret on its first word, and the next long press was the toolbar's own, so
 	# Copy image had no image ("no image" on a phone, 2026-12-04).
 	view.focus_mode = Control.FOCUS_CLICK

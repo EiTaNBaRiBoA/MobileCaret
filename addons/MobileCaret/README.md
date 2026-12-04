@@ -10,7 +10,7 @@ Godot's built-in caret is a thin line that is hard to see and almost impossible 
 
 * **Draggable caret handle:** a handle appears under the caret; drag it to move the caret.
 * **Selection handles:** when text is selected, two handles mark the start and end. Drag either one to adjust the selection, and they can cross over each other.
-* **Long-press to select a word.** In a control whose drag widens the selection, moving the finger on after the long press widens it, and lifting the finger keeps the wider selection.
+* **Long-press to select a word.** In a control whose drag widens the selection, moving the finger on after the long press widens it, and lifting the finger keeps the wider selection. Two fingers held still (the start of a pinch) are not a long press: the fingers are counted on the window (`Window.window_input`, before any control takes them), so a control that takes the pinch in `_input` cannot hide the second finger.
 * **Smooth dragging:** the handle follows your finger while the caret snaps to the nearest character. Dragging past the edge of a control scrolls it. A handle that is pressed but not moved yet stays where it is, and both handles keep pointing outward.
 * **Floating toolbar (optional):** an Android-style Cut / Copy / Paste / Select all bar above the selection. It lives in its own folder, nothing else depends on it, and it can be switched on and off from code.
 * **Auto-fading caret handle:** the single caret handle fades out after a few seconds of inactivity and returns when you tap or move the caret. Selection handles stay visible.
@@ -189,7 +189,7 @@ not limited by `set_control_actions`. A custom control's delegate can choose its
 `caret_image_menu` gives an image (or any control without text) a menu: a long press opens the
 toolbar above the place that was pressed, with a built-in **Copy image** button and the buttons you
 give it. It works beside the image's own input: a press that moves (a pan, a pinch, a page that
-scrolls under the finger) is not a long press. A tap elsewhere closes it.
+scrolls under the finger) is not a long press, and neither are two fingers. A tap elsewhere closes it.
 
 ```gdscript
 var menu := caret_image_menu.attach($Page, [{"id": &"save", "text": "Save image"}])
