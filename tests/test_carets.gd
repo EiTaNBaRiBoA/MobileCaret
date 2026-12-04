@@ -412,6 +412,33 @@ func _test_long_press() -> void:
 	await _frames(2)
 	_check(edit.has_selection() and edit.get_selected_text() == "handle", "long press selects the word under the finger (got '%s')" % edit.get_selected_text())
 	_check(_visible_handles() == 2, "selection handles shown after long press")
+	# two fingers held still are a pinch about to start, not a long press (on a phone the word under
+	# the first finger was selected half a second into a pinch); the second finger may never reach
+	# the control, so the controller counts the window's fingers
+	edit.deselect()
+	var first: InputEventScreenTouch = InputEventScreenTouch.new()
+	first.index = 0
+	first.pressed = true
+	first.position = point
+	edit.get_window().window_input.emit(first)
+	_mouse_move(point)
+	_mouse_button(point, true)
+	var second: InputEventScreenTouch = InputEventScreenTouch.new()
+	second.index = 1
+	second.pressed = true
+	second.position = point + Vector2(120.0, 0.0)
+	edit.get_window().window_input.emit(second)
+	await get_tree().create_timer(_controller.long_press_seconds + 0.25).timeout
+	var two_selected: bool = edit.has_selection()
+	for f: int in [1, 0]:
+		var lift: InputEventScreenTouch = InputEventScreenTouch.new()
+		lift.index = f
+		lift.position = point
+		edit.get_window().window_input.emit(lift)
+	_mouse_button(point, false)
+	await _frames(2)
+	_check(not two_selected, "two fingers held still do not select the word")
+	edit.deselect()
 	# a finger moved on after the long press: a control whose release drops the selection (LineEdit)
 	# still ends with the word
 	edit.deselect()

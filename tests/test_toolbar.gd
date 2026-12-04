@@ -1256,6 +1256,44 @@ func _test_image_menu_with_text() -> void:
 	_check(menu.is_open(), "Godot's long-press touch does not start the time again: the menu opens on time")
 	_mouse_button(blank, false)
 	menu.close()
+	await _wait_toolbar(false)
+	# Two fingers held still (a pinch about to start) are not a long press: on a phone the word under
+	# the first finger was selected half a second into a pinch. The second finger's touch may never
+	# reach the view (a zoomable parent takes it), so the menu counts the window's fingers.
+	for where: Vector2 in [on_word, blank]:
+		var first: InputEventScreenTouch = InputEventScreenTouch.new()
+		first.index = 0
+		first.pressed = true
+		first.position = where
+		view.get_window().window_input.emit(first)
+		_mouse_move(where)
+		_mouse_button(where, true)
+		var second: InputEventScreenTouch = InputEventScreenTouch.new()
+		second.index = 1
+		second.pressed = true
+		second.position = where + Vector2(80.0, 0.0)
+		view.get_window().window_input.emit(second)
+		await get_tree().create_timer(menu.long_press_time + 0.2).timeout
+		var opened: bool = menu.is_open() or menu.is_text_open() or view.words.has_selection()
+		for f: int in [1, 0]:
+			var lift: InputEventScreenTouch = InputEventScreenTouch.new()
+			lift.index = f
+			lift.position = where
+			view.get_window().window_input.emit(lift)
+		_mouse_button(where, false)
+		await _frames(2)
+		_check(not opened, "two fingers held still open no menu and select nothing (%s)" % ("on a word" if where == on_word else "away from the text"))
+		menu.close()
+		view.release_focus()
+		await _frames(2)
+	# and one finger alone still opens the menu after them
+	_mouse_move(blank)
+	_mouse_button(blank, true)
+	await get_tree().create_timer(menu.long_press_time + 0.2).timeout
+	_mouse_button(blank, false)
+	await _wait_toolbar(true)
+	_check(menu.is_open(), "after the fingers lift, a long press with one finger opens the menu again")
+	menu.close()
 	menu.detach()
 	await _frames(2)
 

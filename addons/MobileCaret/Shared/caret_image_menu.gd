@@ -63,6 +63,11 @@ var _press_local: Vector2 = Vector2.ZERO
 var _press_screen: Vector2 = Vector2.ZERO
 var _image_at: Vector2 = Vector2.ZERO
 var _saved_focus_mode: int = Control.FOCUS_NONE
+# The fingers on the window now (touch index -> true). A long press is one finger: two held still
+# are a pinch about to start. Counted from the window, because a zoomable parent can take the
+# second finger's touch before it reaches the image.
+var _fingers: Dictionary = {}
+var _window: Window = null
 
 static var _factory_added: bool = false
 
@@ -106,6 +111,34 @@ static func _adapter_for(control: Control) -> caret_text_adapter:
 	if delegate != null and image_menu.is_text_open() and not image_menu.is_open():
 		return caret_image_text_adapter.new(control, delegate, image_menu)
 	return caret_image_adapter.new(control, image_menu)
+
+
+func _enter_tree() -> void:
+	_window = get_window()
+	if _window != null and not _window.window_input.is_connected(_on_window_input):
+		_window.window_input.connect(_on_window_input)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_window) and _window.window_input.is_connected(_on_window_input):
+		_window.window_input.disconnect(_on_window_input)
+	_window = null
+	_fingers.clear()
+
+
+func _on_window_input(event: InputEvent) -> void:
+	if not event is InputEventScreenTouch:
+		return
+	var touch: InputEventScreenTouch = event as InputEventScreenTouch
+	if touch.pressed:
+		# the first finger of a new touch is index 0: a release that never came does not count on
+		if touch.index == 0:
+			_fingers.clear()
+		_fingers[touch.index] = true
+		if _fingers.size() > 1:
+			_held = false
+	else:
+		_fingers.erase(touch.index)
 
 
 # Removes the menu from its image.
@@ -311,6 +344,9 @@ func _over_toolbar(point: Vector2) -> bool:
 
 func _long_press(id: int) -> void:
 	if not _held or id != _press_id or not is_instance_valid(image) or not image.is_visible_in_tree():
+		return
+	if _fingers.size() > 1:
+		_held = false
 		return
 	_held = false
 	if image.get_global_transform_with_canvas().origin.distance_to(_image_at) > move_limit:

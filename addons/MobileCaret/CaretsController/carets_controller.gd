@@ -100,6 +100,10 @@ var _drag_moved: bool = false
 var _drag_grab_offset: Vector2 = Vector2.ZERO
 
 var _pressing: bool = false
+# The fingers on the window now (touch index -> true). A long press is one finger: two held still
+# are a pinch about to start. Counted from the window, because a zoomable parent can take the
+# second finger's touch before it reaches the control.
+var _fingers: Dictionary = {}
 # The finger (touch index 0) came down on a handle: its touch events are taken until it lifts.
 var _touch_on_handle: bool = false
 # A press outside the focused control that may release its focus when it ends as a tap.
@@ -168,8 +172,30 @@ func _process(delta: float) -> void:
 	_update_native_caret()
 
 
+func _enter_tree() -> void:
+	if not get_window().window_input.is_connected(_on_window_touch):
+		get_window().window_input.connect(_on_window_touch)
+
+
 func _exit_tree() -> void:
 	_set_native_caret_hidden(false)
+	if get_window().window_input.is_connected(_on_window_touch):
+		get_window().window_input.disconnect(_on_window_touch)
+
+
+func _on_window_touch(event: InputEvent) -> void:
+	var touch: InputEventScreenTouch = event as InputEventScreenTouch
+	if touch == null:
+		return
+	if touch.pressed:
+		# the first finger of a new touch is index 0: a release that never came does not count on
+		if touch.index == 0:
+			_fingers.clear()
+		_fingers[touch.index] = true
+		if _fingers.size() > 1:
+			_pressing = false
+	else:
+		_fingers.erase(touch.index)
 
 
 #region Overlays and viewports
@@ -661,6 +687,9 @@ func _on_control_gui_input(event: InputEvent) -> void:
 
 func _update_long_press(delta: float) -> void:
 	if not _pressing or _long_press_fired or long_press_seconds <= 0.0 or _drag_handle != null:
+		return
+	if _fingers.size() > 1:
+		_pressing = false
 		return
 	_press_time += delta
 	if _press_time >= long_press_seconds:

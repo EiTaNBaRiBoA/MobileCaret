@@ -247,6 +247,9 @@ items given to `attach`, through `caret_image_text_adapter`), so the row stays s
 on a phone. `image_items_in_more = false` puts them in the main row instead. A long press anywhere else opens the image's menu,
 and a tap on the view or elsewhere ends the selection (the delegate's `deselect()`; a finger on the toolbar laid over the view is the toolbar's, not a tap on the view). Copy image
 then copies the view as it was when the text was long-pressed, before the highlight.
+A tap that only gives such a view the focus (`focus_mode` click) shows no caret, no handle and no
+menu: the text toolbar comes with a selection only. Godot 4.8 sends a held finger again as a
+long-press touch (`is_long_press()`); the menu skips it, so its own long press still opens on time.
 `select_text_at(point)`, `has_text_at(point)` and `is_text_open()` do the same from code.
 
 **Copy image** (`caret_image_clipboard`). Godot can read an image from the clipboard but has no call
