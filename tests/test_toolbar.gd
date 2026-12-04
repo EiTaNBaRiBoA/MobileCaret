@@ -1154,6 +1154,15 @@ func _test_image_menu_with_text() -> void:
 	await _frames(3)
 	var on_word: Vector2 = view.global_position + Vector2(50.0, 35.0)
 	_check(menu.has_text_at(Vector2(50.0, 35.0)) and not menu.has_text_at(Vector2(250.0, 120.0)), "has_text_at: the delegate tells where the view's text is")
+	# A view that takes the focus on a click (MathDisplayGD's plot does): a tap only focuses it. It
+	# showed a bare caret on its first word, and the next long press was the toolbar's own, so
+	# Copy image had no image ("no image" on a phone, 2026-12-04).
+	view.focus_mode = Control.FOCUS_CLICK
+	await _click(on_word)
+	await _frames(4)
+	var carets: Node = get_node_or_null(^"/root/MobileCaret")
+	var handle_shown: bool = carets != null and (carets.get_node("Handles").get_child(0) as caret_indicator).visible
+	_check(view.has_focus() and caret_text_adapter.for_control(view) == null and not handle_shown and not _toolbar.is_showing(), "a tap that focuses the view shows no caret and no menu")
 	_mouse_move(on_word)
 	_mouse_button(on_word, true)
 	await get_tree().create_timer(menu.long_press_time + 0.2).timeout
@@ -1230,6 +1239,22 @@ func _test_image_menu_with_text() -> void:
 	await _frames(4)
 	_check(menu.is_open() and not menu.is_text_open() and not view.words.has_selection(), "a long press away from the text opens the image menu")
 	_check(not _button_ids().has(&"copy") and _toolbar.get_button_rect(&"save_image").size != Vector2.ZERO, "with the image's items only (got %s)" % str(_button_ids()))
+	menu.close()
+	await _wait_toolbar(false)
+	# Godot 4.8 sends the held finger again, as a pressed touch marked long_press, before the menu's
+	# time is up: that is the same press (it started the time again, so a press held about a second
+	# opened nothing on a phone)
+	_mouse_move(blank)
+	_mouse_button(blank, true)
+	await get_tree().create_timer(menu.long_press_time * 0.6).timeout
+	var held_again: InputEventScreenTouch = InputEventScreenTouch.new()
+	held_again.pressed = true
+	held_again.long_press = true
+	held_again.position = blank - view.global_position
+	menu._on_gui_input(held_again)
+	await get_tree().create_timer(menu.long_press_time * 0.6).timeout
+	_check(menu.is_open(), "Godot's long-press touch does not start the time again: the menu opens on time")
+	_mouse_button(blank, false)
 	menu.close()
 	menu.detach()
 	await _frames(2)

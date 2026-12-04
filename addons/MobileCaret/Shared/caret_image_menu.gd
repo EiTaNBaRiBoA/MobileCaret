@@ -99,8 +99,11 @@ static func _adapter_for(control: Control) -> caret_text_adapter:
 	if not (menu is caret_image_menu and is_instance_valid(menu)):
 		return null
 	var image_menu: caret_image_menu = menu as caret_image_menu
+	# The text is the toolbar's only after a long press selected it: a tap that only focuses the
+	# image (a plot takes the focus on a click) showed a bare caret on its first word, and a long
+	# press then went to the toolbar's own selecting, so the image was never taken for Copy image.
 	var delegate: Object = image_menu._text_delegate()
-	if delegate != null and not image_menu.is_open():
+	if delegate != null and image_menu.is_text_open() and not image_menu.is_open():
 		return caret_image_text_adapter.new(control, delegate, image_menu)
 	return caret_image_adapter.new(control, image_menu)
 
@@ -260,6 +263,11 @@ func press(id: StringName) -> void:
 
 
 func _on_gui_input(event: InputEvent) -> void:
+	# Godot 4.8 sends a held finger again as a pressed touch marked long_press: the same press, not a
+	# new one (it started the timer again, so a press held about a second opened no menu, and one held
+	# with the text selected ended the selection on release)
+	if event is InputEventScreenTouch and event.is_pressed() and event.has_method(&"is_long_press") and bool(event.call(&"is_long_press")):
+		return
 	var pressed: bool = (event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and event.is_pressed()) or (event is InputEventScreenTouch and event.is_pressed())
 	var released: bool = (event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not event.is_pressed()) or (event is InputEventScreenTouch and not event.is_pressed())
 	if not (pressed or released or event is InputEventMouseMotion or event is InputEventScreenDrag):
