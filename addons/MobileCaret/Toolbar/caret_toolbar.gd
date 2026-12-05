@@ -853,6 +853,11 @@ func _replay_press(viewport: Viewport, press: InputEventMouseButton) -> void:
 func _restore_selection(from: Vector2i, to: Vector2i, caret_index: int) -> void:
 	if _adapter == null or not _adapter.is_valid() or not _adapter.supports_handles():
 		return
+	# A control that gave up its focus on this tap ended its selection on purpose (a view whose tap
+	# ends its text selection). Put back after the focus had gone, the highlight stayed with no
+	# handles and no toolbar, and no later tap could clear it.
+	if not is_instance_valid(_adapter.control) or not _adapter.control.has_focus():
+		return
 	if not _adapter.has_any_selection():
 		_adapter.select(from, to, caret_index)
 	_signature = _make_signature()

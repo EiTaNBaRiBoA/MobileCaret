@@ -613,6 +613,18 @@ func _test_tap_on_selection() -> void:
 	await _click(in_second_line)
 	_check(text_edit.has_selection() and text_edit.get_selected_text().begins_with("line of the text"), "TextEdit: a tap inside a multi-line selection keeps it")
 	_check(not _toolbar.is_showing(), "TextEdit: and hides the toolbar")
+	# A control that ends its own selection on such a tap, by giving up the focus (a view whose tap
+	# ends its text selection), keeps it ended: put back after the focus had gone, the highlight
+	# stayed with no handles and no toolbar, and no later tap could clear it.
+	await _select_and_wait(edit, Vector2i(4, 0), Vector2i(16, 0))
+	var gives_up: Callable = func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and not (event as InputEventMouseButton).pressed:
+			edit.release_focus()
+	edit.gui_input.connect(gives_up)
+	await _click(inside)
+	await _frames(6)
+	edit.gui_input.disconnect(gives_up)
+	_check(not edit.has_focus() and not edit.has_selection(), "a tap inside that makes the control give up its focus leaves no selection (selected '%s')" % edit.get_selected_text())
 
 
 func _test_rich_text_label() -> void:
