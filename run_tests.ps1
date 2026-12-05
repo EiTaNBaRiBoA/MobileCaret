@@ -14,7 +14,7 @@ runs its checks, so its suite could otherwise still say "0 failures".
   .\run_tests.ps1 -Suite toolbar    one suite: scripts, custom, toolbar, carets, multicaret, bidi,
                                     setups, viewports, focus, keyboard
 
-Godot: -Godot <path> or the GODOT environment variable; defaults to the 4.8 rc1 build next to the
+Godot: -Godot <path> or the GODOT environment variable; defaults to the 4.8 rc2 build next to the
 projects folder.
 #>
 param(
@@ -29,7 +29,7 @@ $Project = Split-Path $Repo -Parent
 $RepoName = Split-Path $Repo -Leaf
 
 if (-not $Godot) {
-	$Godot = Join-Path (Split-Path $Project -Parent) "Godot/Godot_v4.8-rc1_mono_win64_console.exe"
+	$Godot = Join-Path (Split-Path $Project -Parent) "Godot/Godot_v4.8-rc2_mono_win64_console.exe"
 }
 if (-not (Test-Path $Godot)) {
 	throw "Godot not found at '$Godot'. Pass -Godot <path> or set the GODOT environment variable."
