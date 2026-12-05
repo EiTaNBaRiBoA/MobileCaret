@@ -148,7 +148,7 @@ MobileCaretToolbar.share_requested.connect(func(text): print("share: ", text))
 | `submenu_rows` | Rows a page of a submenu may take with `PAGES` (2 by default; 1 gives pages of one row). Each page is a grid: these rows, and as many columns as fit. |
 | `main_rows` | The same for the main row and the overflow menu (1 by default). |
 | `min_shrink` | The smallest the bar gets, as a share of its size (0.4 by default): with `SHRINK`, and when a single button is wider than the window. |
-| `tap_selection_toggles_toolbar` | Tapping inside a selection keeps it and toggles the toolbar (default on). Turn off to let such taps collapse the selection as usual. |
+| `tap_selection_toggles_toolbar` | Tapping inside a selection keeps it and toggles the toolbar (default on). Turn off to let such taps collapse the selection as usual. A control that gives up its focus on that tap (a view whose tap ends its text selection) keeps its selection ended: it is not put back. |
 | `height_mm` | Height of the bar in millimeters (default 7.5, like the platform text toolbar). Like the handles it keeps this physical size on any screen. |
 | `gap_mm` | Gap between the bar and the selection. |
 | `background_color`, `text_color`, `pressed_color` | Colors. |
