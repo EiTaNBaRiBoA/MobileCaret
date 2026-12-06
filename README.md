@@ -375,7 +375,10 @@ every scene:
 ```powershell
 .\run_tests.ps1                  # every suite
 .\run_tests.ps1 -Suite toolbar   # one suite
+.\run_tests.ps1 -Vsync           # every suite with vertical sync
 ```
+
+One Godot process compiles every script for the strict typing check (`tests/check_warnings.ps1 -ErrorsOnly`). Suites in which nothing tested depends on time run without vertical sync (`$NoVsyncSuites` in `run_tests.ps1`): they wait for frames, and at 60 frames a second the waits took most of the run. A suite that checks a delay, a long press or a toolbar keeps it; `-Vsync` runs every suite with it.
 
 A suite passes only with no failures and no script error: a script that does not compile never runs
 its checks.

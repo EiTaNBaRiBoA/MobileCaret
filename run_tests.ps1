@@ -11,6 +11,7 @@ A suite passes only with "0 failures" and no script error: a script that does no
 runs its checks, so its suite could otherwise still say "0 failures".
 
   .\run_tests.ps1                   every suite
+  .\run_tests.ps1 -Vsync            every suite with vertical sync ($NoVsyncSuites run without it)
   .\run_tests.ps1 -Suite toolbar    one suite: scripts, custom, toolbar, carets, multicaret, bidi,
                                     setups, viewports, focus, keyboard
 
@@ -20,10 +21,24 @@ projects folder.
 param(
 	[string]$Suite = "all",
 	[string]$Godot = $env:GODOT,
-	[int]$TimeoutSeconds = 300
+	[int]$TimeoutSeconds = 300,
+	[switch]$Vsync
 )
 
 $ErrorActionPreference = "Stop"
+
+# These suites run without vertical sync (-Vsync keeps it): they wait for frames, not for time, and
+# at the screen's 60 frames a second the waits took most of the run (the bidi suite took 147 s, 13 s without).
+# Only suites where nothing tested depends on time: without vsync a frame takes a millisecond, so a
+# toolbar that opens after a delay, a long press or a clipboard read every half second would see
+# too little time pass (MobileCaret's toolbar suites failed that way), and a check that something
+# has not happened yet could pass whatever the code does. A new suite runs with vsync until it is
+# known to be such a suite.
+$NoVsyncSuites = @("bidi", "setups")
+function Get-FrameArgs([string]$Name) {
+	if (-not $Vsync -and $NoVsyncSuites -contains $Name) { return @("--disable-vsync") }
+	return @()
+}
 $Repo = $PSScriptRoot
 $Project = Split-Path $Repo -Parent
 $RepoName = Split-Path $Repo -Leaf
@@ -115,17 +130,17 @@ if ($import.Code -ne 0) {
 # 3. Every script must compile under the strict warnings.
 if ($Suite -eq "all" -or $Suite -eq "scripts") {
 	Write-Step "Checking every script"
-	$bad = @()
+	# one Godot process compiles them all (tests/check_warnings.ps1 -ErrorsOnly: the project's own
+	# strict typing, no other warnings); a Godot start per script took most of a minute
 	$scripts = Get-ChildItem $Repo -Recurse -Filter *.gd
-	foreach ($file in $scripts) {
-		$relative = $file.FullName.Substring($Project.Length + 1).Replace("\", "/")
-		$check = Invoke-Godot @("--headless", "--path", $Project, "--check-only", "--script", "res://$relative")
-		if ($check.Code -ne 0 -or $check.Text -match "SCRIPT ERROR|Parse Error|Failed to load") {
-			$bad += $relative
-			Write-Host $check.Text
-		}
-	}
-	Add-Result "scripts" ($bad.Count -eq 0) "$($scripts.Count) scripts, $($bad.Count) with errors $($bad -join ', ')"
+	$paths = @($scripts | ForEach-Object { "res://" + $_.FullName.Substring($Project.Length + 1).Replace("\", "/") })
+	$previous = $ErrorActionPreference
+	$ErrorActionPreference = "Continue"
+	$env:GODOT = $Godot
+	$bad = @(& (Join-Path $Repo "tests/check_warnings.ps1") -Project $Project -Scripts $paths -ErrorsOnly)
+	$ErrorActionPreference = $previous
+	$bad | ForEach-Object { Write-Host $_ }
+	Add-Result "scripts" ($bad.Count -eq 0) "$($scripts.Count) scripts, $($bad.Count) errors"
 }
 
 # 4. Test scenes (in a window).
@@ -133,7 +148,7 @@ $scenes = @("custom", "toolbar", "carets", "multicaret", "bidi", "setups", "view
 foreach ($name in $scenes) {
 	if ($Suite -ne "all" -and $Suite -ne $name) { continue }
 	Write-Step "Suite: $name"
-	$run = Invoke-Godot @("--path", $Project, "res://$RepoName/tests/test_$name.tscn")
+	$run = Invoke-Godot (@("--path", $Project) + (Get-FrameArgs $name) + @("res://$RepoName/tests/test_$name.tscn"))
 	$lines = $run.Text -split "`r?`n"
 	$errors = @($lines | Where-Object { $_ -match "SCRIPT ERROR|Parse Error" })
 	foreach ($line in $lines) {

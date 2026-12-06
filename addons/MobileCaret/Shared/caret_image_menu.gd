@@ -264,7 +264,10 @@ func _own_image() -> Image:
 # The control as it is on screen (its part of the viewport's last frame).
 func _capture() -> Image:
 	var viewport: Viewport = image.get_viewport()
-	var frame: Image = viewport.get_texture().get_image() if viewport != null else null
+	# a headless run draws no frame: asking for it only prints an engine error
+	if viewport == null or DisplayServer.get_name() == "headless":
+		return null
+	var frame: Image = viewport.get_texture().get_image()
 	if frame == null:
 		return null
 	var scale: float = float(frame.get_width()) / maxf(1.0, viewport.get_visible_rect().size.x)
