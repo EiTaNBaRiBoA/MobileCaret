@@ -230,7 +230,8 @@ The items take the keys `add_item` takes (`id`, `text`, `index`, `items`, `font`
 **The image** (`get_image()`, what Copy image copies): what `image_source` returns (a Callable giving
 an `Image` or a `Texture2D`, for an image that changes), else the control's own `get_image()`, else a
 `TextureRect`'s texture, else the control as it is on screen when the menu opens (before the toolbar
-covers it): a plot, a diagram, any drawn view.
+covers it): a plot, a diagram, any drawn view. A headless run draws no screen, so there that last
+one is `null` (asking for it would only print an engine error).
 
 **Interactive views.** A view whose own presses do something (a slider, a draggable point, a bit
 that flips, a node) answers `is_interactive_at(point: Vector2) -> bool` (a plot, a graph or a
