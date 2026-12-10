@@ -15,8 +15,8 @@ runs its checks, so its suite could otherwise still say "0 failures".
   .\run_tests.ps1 -Suite toolbar    one suite: scripts, custom, toolbar, carets, multicaret, bidi,
                                     setups, viewports, focus, keyboard
 
-Godot: -Godot <path> or the GODOT environment variable; defaults to the 4.8 rc2 build next to the
-projects folder.
+Godot: -Godot <path> or the GODOT environment variable; defaults to the newest console exe
+(Godot_v*_console.exe) in the Godot folder next to the projects folder, so a new Godot needs no edit here.
 #>
 param(
 	[string]$Suite = "all",
@@ -44,9 +44,11 @@ $Project = Split-Path $Repo -Parent
 $RepoName = Split-Path $Repo -Leaf
 
 if (-not $Godot) {
-	$Godot = Join-Path (Split-Path $Project -Parent) "Godot/Godot_v4.8-rc2_mono_win64_console.exe"
+	# the newest Godot installed there (no fixed version: a new Godot works without an edit)
+	$Godot = (Get-ChildItem -Path (Join-Path (Split-Path $Project -Parent) "Godot") -Filter "Godot_v*_console.exe" -ErrorAction SilentlyContinue |
+		Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 }
-if (-not (Test-Path $Godot)) {
+if (-not $Godot -or -not (Test-Path $Godot)) {
 	throw "Godot not found at '$Godot'. Pass -Godot <path> or set the GODOT environment variable."
 }
 
