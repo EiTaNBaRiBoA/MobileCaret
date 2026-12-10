@@ -322,7 +322,7 @@ every scene:
 ```
 
 A suite passes only with no failures and no script error: a script that does not compile never runs
-its checks.
+its checks. Give Godot's console exe with `-Godot <path>` or the `GODOT` environment variable.
 
 ## Compatibility
 
