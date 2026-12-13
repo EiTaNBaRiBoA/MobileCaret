@@ -165,6 +165,10 @@ var _tap_was_showing: bool = false
 var _tap_swallowed: bool = false
 var _tap_event: InputEventMouseButton = null
 var _replaying: bool = false
+# A finger whose press a toolbar button took: its own touch events (they come after the mouse press
+# Godot makes from it) go nowhere until it lifts, so they do not press what lies under the toolbar.
+var _finger_on_button: bool = false
+var _finger_since: int = 0
 # Custom items added with add_item(), and the open submenus: the ids from the main row down to
 # the one shown (empty when the main row shows). A submenu's items may open submenus too.
 var _custom_items: Array[Dictionary] = []
@@ -770,6 +774,15 @@ func _handle_input(event: InputEvent, event_viewport: Viewport) -> void:
 		return
 	if event_viewport != _adapter.control.get_viewport():
 		return
+	if (event is InputEventScreenTouch or event is InputEventScreenDrag) and _finger_on_button:
+		# (a lift that never came stops nothing later)
+		if Time.get_ticks_msec() - _finger_since > 5000:
+			_finger_on_button = false
+			return
+		event_viewport.set_input_as_handled()
+		if event is InputEventScreenTouch and not (event as InputEventScreenTouch).pressed:
+			_finger_on_button = false
+		return
 	if not (event is InputEventMouseButton or event is InputEventMouseMotion):
 		return
 	if _handle_toolbar_input(event, event_viewport):
@@ -790,6 +803,10 @@ func _handle_toolbar_input(event: InputEvent, event_viewport: Viewport) -> bool:
 			_pressed_action = _panel.items[index]["id"]
 			_panel.pressed_index = index
 			event_viewport.set_input_as_handled()
+			# a finger's press: its touch comes next (a mouse's press has none)
+			if button.device == InputEvent.DEVICE_ID_EMULATION:
+				_finger_on_button = true
+				_finger_since = Time.get_ticks_msec()
 			return true
 	elif _pressed_action != &"":
 		var action: StringName = _pressed_action

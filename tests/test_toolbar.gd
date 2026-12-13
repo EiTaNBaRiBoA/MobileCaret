@@ -94,6 +94,7 @@ func _ready() -> void:
 	await _test_image_menu_with_text()
 	await _test_grid_submenu()
 	await _test_menu_layout_settings()
+	await _test_finger_tap_stays_on_toolbar()
 
 	DisplayServer.clipboard_set(_saved_clipboard)
 	print("\n%d checks, %d failures" % [_checks, _failures])
@@ -1545,3 +1546,35 @@ func _row_ids() -> Array[StringName]:
 	for item: Dictionary in panel.items:
 		ids.append(item["id"] as StringName)
 	return ids
+
+
+# A finger comes twice: the mouse press Godot makes from it, then its own touch. The toolbar takes
+# the mouse press and release; the touch must not reach what lies under the toolbar (a tab under
+# Copy was pressed on a phone and switched the page's code).
+func _test_finger_tap_stays_on_toolbar() -> void:
+	print("\n== A finger's tap on a toolbar button reaches nothing under it")
+	await _reset()
+	var edit: LineEdit = _line_edit("hello brave new world", Vector2(40.0, 300.0))
+	await _frames(2)
+	await _select_and_wait(edit, Vector2i(6, 0), Vector2i(11, 0))
+	var rect: Rect2 = _toolbar.get_button_rect(&"copy")
+	var under: Button = Button.new()
+	under.focus_mode = Control.FOCUS_NONE
+	under.position = rect.position - Vector2(10.0, 10.0)
+	under.size = rect.size + Vector2(20.0, 20.0)
+	var presses: Array[int] = [0]
+	under.pressed.connect(func() -> void: presses[0] += 1)
+	_root.add_child(under)
+	await _frames(2)
+	_check(_toolbar.is_showing() and _toolbar.get_button_rect(&"copy") == rect, "the toolbar is over the button")
+	for down: bool in [true, false]:
+		var touch: InputEventScreenTouch = InputEventScreenTouch.new()
+		touch.index = 0
+		touch.position = _to_window(rect.get_center())
+		touch.pressed = down
+		Input.parse_input_event(touch)
+		await _frames(2)
+	await _wait_for(func() -> bool: return _clip() == "brave")
+	_check(_clip() == "brave", "a finger's tap on Copy copies (got '%s')" % _clip())
+	_check(presses[0] == 0, "and the button under the toolbar is not pressed (%d presses)" % presses[0])
+	under.queue_free()
