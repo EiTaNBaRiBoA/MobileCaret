@@ -298,6 +298,12 @@ func _test_lookup() -> void:
 	field.size.x = 10.0
 	_check(not adapter.is_pos_visible(Vector2i(5, 0)), "default is_pos_visible: a caret past the control's edge is not")
 	field.size.x = 560.0
+	# a control may hand out another delegate after it took the focus (a selection over several
+	# fields, made in its own focus_entered): the adapter follows it
+	var second: Object = CustomField.Delegate.new(field)
+	field._delegate = second
+	adapter.get_caret(0)
+	_check(delegate_adapter.delegate == second and adapter.get_caret(0) == Vector2i(3, 0), "a delegate the control hands out later is the one asked")
 	var line_edit: LineEdit = LineEdit.new()
 	_root.add_child(line_edit)
 	_check(caret_text_adapter.for_control(line_edit) is caret_line_edit_adapter, "LineEdit still gets the built-in adapter")

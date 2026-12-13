@@ -13,6 +13,7 @@
 # has_selection, get_selection_from / get_selection_to, get_selected_text and the actions it
 # supports (copy, cut, paste, select_all, undo, redo, with is_text_editable / has_undo / has_redo).
 # get_toolbar_items() / toolbar_item_pressed(id) add the control's own toolbar buttons.
+# The control is asked for its delegate again on every call, so it may hand out another one later.
 # Return false from supports_handles() for a toolbar-only control.
 class_name caret_delegate_adapter extends caret_text_adapter
 
@@ -38,8 +39,20 @@ func _arg_count(method: StringName) -> int:
 		_arg_counts[method] = count
 	return _arg_counts[method]
 
+# The control may hand out another delegate after it took the focus (a selection over several
+# fields that it makes in its own focus_entered, after this adapter was made): ask it again, or the
+# handles follow the old delegate while its actions go to the new one.
+func _follow() -> void:
+	if not is_instance_valid(control) or not control.has_method(DELEGATE_METHOD):
+		return
+	var now: Variant = control.call(DELEGATE_METHOD)
+	if now is Object and is_instance_valid(now) and now != delegate:
+		delegate = now
+		_arg_counts.clear()
+
 # Calls `method` with as many of `args` as it declares, or returns `fallback` if it is missing.
 func _forward(method: StringName, args: Array, fallback: Variant) -> Variant:
+	_follow()
 	var count: int = _arg_count(method)
 	if count < 0 or not is_instance_valid(delegate):
 		return fallback
@@ -47,6 +60,7 @@ func _forward(method: StringName, args: Array, fallback: Variant) -> Variant:
 
 
 func is_valid() -> bool:
+	_follow()
 	return is_instance_valid(control) and is_instance_valid(delegate)
 
 func is_usable() -> bool:

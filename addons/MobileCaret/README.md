@@ -264,6 +264,8 @@ func _get_caret_delegate() -> Object:
 	return _delegate
 ```
 
+MobileCaret asks for the delegate again on every call, so a control may hand out another one after it took the focus (a selection over several controls that it sets up in its own `focus_entered`): the handles and the toolbar both follow the new one.
+
 The delegate has any of the methods below, with the same names and parameters as `caret_text_adapter`. Each method is optional: MobileCaret checks which ones exist and falls back to a default for the rest. A method may leave out trailing parameters, so a control with one caret can write `get_caret()` instead of `get_caret(caret_index: int = 0)`. Positions are `Vector2i(column, line)`, and points are in the control's own coordinates.
 
 | Method | Used for | Default |
