@@ -98,6 +98,7 @@ The toolbar (`addons/MobileCaret/Toolbar`) is a separate autoload, `MobileCaretT
 * Tapping a caret handle (without dragging) shows Paste / Select all at the caret.
 * Tapping inside an existing selection keeps the selection and shows or hides the toolbar, like Android.
 * After Copy the selection stays and the toolbar hides until the selection changes (or you tap it). Typing or moving the caret hides it too.
+* A finger that presses a toolbar button presses nothing under the toolbar: Godot sends a finger as a mouse press and then as touch events, and those touch events are held back until the finger lifts (a button that hides the toolbar, such as Select all or Copy, used to let the touch reach the control under it).
 * The **···** button opens an overflow menu with Undo, Redo and (optionally) Share; **‹** goes back.
 * **Delete** (off by default, like Share) removes the selected text without copying it. It shows only for text that can be edited.
 
