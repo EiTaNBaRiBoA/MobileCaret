@@ -12,8 +12,8 @@ runs its checks, so its suite could otherwise still say "0 failures".
 
   .\run_tests.ps1                   every suite
   .\run_tests.ps1 -Vsync            every suite with vertical sync ($NoVsyncSuites run without it)
-  .\run_tests.ps1 -Suite toolbar    one suite: scripts, custom, toolbar, carets, multicaret, bidi,
-                                    setups, viewports, focus, keyboard
+  .\run_tests.ps1 -Suite toolbar    one suite: readme, scripts, custom, toolbar, carets, multicaret,
+                                    bidi, setups, viewports, focus, keyboard
 
 Godot: -Godot <path to its console exe> or the GODOT environment variable.
 #>
@@ -113,6 +113,15 @@ $AllPassed = $true
 function Add-Result([string]$Name, [bool]$Passed, [string]$Detail) {
 	$script:Results.Add([pscustomobject]@{ Suite = $Name; Result = $(if ($Passed) { "PASS" } else { "FAIL" }); Detail = $Detail })
 	if (-not $Passed) { $script:AllPassed = $false }
+}
+
+# The addon folder's README is made from the repository's README (tests/readme_copy.ps1).
+if ($Suite -eq "all" -or $Suite -eq "readme") {
+	Write-Step "Checking the addon folder's README"
+	$readme = @(& (Join-Path $Repo "tests/readme_copy.ps1"))
+	$readmeOk = $LASTEXITCODE -eq 0
+	$readme | ForEach-Object { Write-Host $_ }
+	Add-Result "readme" $readmeOk $(if ($readmeOk) { "addons/MobileCaret/README.md up to date" } else { "stale: run .\tests\readme_copy.ps1 -Write" })
 }
 
 # 2. Import (builds the class cache so class_name types resolve).

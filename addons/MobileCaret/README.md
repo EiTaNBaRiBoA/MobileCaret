@@ -11,7 +11,7 @@ Godot's built-in caret is a thin line that is hard to see and almost impossible 
 * **Draggable caret handle:** a handle appears under the caret; drag it to move the caret.
 * **Selection handles:** when text is selected, two handles mark the start and end. Drag either one to adjust the selection, and they can cross over each other.
 * **Long-press to select a word.** In a control whose drag widens the selection, moving the finger on after the long press widens it, and lifting the finger keeps the wider selection. Two fingers held still (the start of a pinch) are not a long press: the fingers are counted on the window (`Window.window_input`, before any control takes them), so a control that takes the pinch in `_input` cannot hide the second finger.
-* **Smooth dragging:** the handle follows your finger while the caret snaps to the nearest character. Dragging past the edge of a control scrolls it. A handle that is pressed but not moved yet stays where it is, and both handles keep pointing outward.
+* **Smooth dragging:** the handle follows your finger while the caret snaps to the nearest character. Dragging past the edge of a control scrolls it. A finger on a handle does not scroll the page around the control (its touch events are taken too: since Godot 4.8 a `ScrollContainer` scrolls on those, not on the mouse events Godot makes from them). A handle that is pressed but not moved yet stays where it is, and both handles keep pointing outward.
 * **Floating toolbar (optional):** an Android-style Cut / Copy / Paste / Select all bar above the selection. It lives in its own folder, nothing else depends on it, and it can be switched on and off from code.
 * **Auto-fading caret handle:** the single caret handle fades out after a few seconds of inactivity and returns when you tap or move the caret. Selection handles stay visible.
 * **Native caret hiding:** optionally hide Godot's own thin caret while a handle is shown, or only while dragging.
@@ -24,6 +24,7 @@ Godot's built-in caret is a thin line that is hard to see and almost impossible 
 * **A menu for each control:** switch the menu off for one control, or choose which buttons it may have (only Copy for a note, Copy / Cut / Delete for a field), from code.
 * **Menus on images:** a long press on an image (or any control without text) opens the toolbar with a built-in **Copy image** (Android and Windows, from GDScript only) and the buttons you give it, such as "Save image". It stays away from the spots of an interactive view (a slider, a node) that answer `is_interactive_at()`. On a view that draws its own text and makes it selectable (a caret delegate with `has_text_at()`), a long press on that text selects it with handles, and its menu has Copy, Select all and ··· with the image's buttons.
 * **Custom controls:** your own text or math editors get the handles and the toolbar too. Return a small delegate object from `_get_caret_delegate()`, with no dependency on MobileCaret, or register an adapter from code (see [Custom controls](#custom-controls)).
+* **Keeping clear of the keyboard (optional):** a small node lifts the controls you choose above the phone's keyboard and the system bars, and scrolls the field being typed in into sight (see [Keeping clear of the keyboard](#keeping-clear-of-the-keyboard)).
 
 ## Installation
 
@@ -93,13 +94,13 @@ If a control already has its own `caret_color` override, it is restored exactly 
 
 The toolbar (`addons/MobileCaret/Toolbar`) is a separate autoload, `MobileCaretToolbar`. Nothing in the handles' code depends on it: remove its autoload, or switch it off in code, and everything else works the same. If the `MobileCaret` controller is present the toolbar also listens to its `handle_tapped` signal; without it the toolbar still works from focus and selection alone. It works for `LineEdit`, `TextEdit`, `CodeEdit`, the `LineEdit` inside a `SpinBox` and selectable `RichTextLabel`s, and custom controls (see [Custom controls](#custom-controls)), in the main window and in any other `Window` or `SubViewport`. A `RichTextLabel` gets the toolbar only: Godot cannot set its selection from code, so there are no selection handles for it.
 
-* It appears above a selection once the selection has settled and no mouse button is held, so it stays out of the way while you drag a handle. If there is no room above, it goes below the selection, clear of the handles and the area they are grabbed in. It keeps its physical size, only shrinking when a small viewport is too narrow for it.
+* It appears above a selection once the selection has settled and no mouse button is held, so it stays out of the way while you drag a handle. If there is no room above, it goes below the selection, clear of the handles and the area they are grabbed in. It keeps its physical size and is never cut off by the window's edge. A menu too long for one row is laid out instead of shrunk: a submenu becomes a grid of cells of one width (as wide as most of its buttons need; a longer label spans two or more cells), up to 2 rows, and a longer one is split into pages of 2 rows with **›** (next page) and **‹** (previous page). The main row and the overflow menu stay one row, in pages of one row when they do not fit. Only a single button wider than the window still shrinks the bar. All of this can be changed from code (`too_wide_menu`, `submenu_rows`, `main_rows`, `min_shrink`, below), for example `MobileCaretToolbar.submenu_rows = 3`.
 * It only offers what applies: Cut and Paste need an editable control, Paste needs something on the clipboard, and Select all is hidden when everything is already selected. The clipboard is read when the toolbar appears and then about twice a second while it stays (on a phone each read is a call to the system), so text copied in another app adds Paste within half a second. A password field (`secret`) never offers Copy, Cut or Share.
 * Tapping a caret handle (without dragging) shows Paste / Select all at the caret.
 * Tapping inside an existing selection keeps the selection and shows or hides the toolbar, like Android.
 * After Copy the selection stays and the toolbar hides until the selection changes (or you tap it). Typing or moving the caret hides it too.
 * A finger that presses a toolbar button presses nothing under the toolbar: Godot sends a finger as a mouse press and then as touch events, and those touch events are held back until the finger lifts (a button that hides the toolbar, such as Select all or Copy, used to let the touch reach the control under it).
-* The **···** button opens an overflow menu with Undo, Redo and (optionally) Share; **‹** goes back.
+* The **···** button opens an overflow menu with Undo, Redo and (optionally) Share; **↩** goes back to the menu above (it has its own sign, since **‹** and **›** move between pages).
 * **Delete** (off by default, like Share) removes the selected text without copying it. It shows only for text that can be edited.
 
 Control it from code:
@@ -124,8 +125,13 @@ MobileCaretToolbar.share_requested.connect(func(text): print("share: ", text))
 | `show_delete`, `text_delete` | The Delete button (off by default) and its label. |
 | `show_copy_image`, `text_copy_image` | Copy image in the menu of an image (on by default; shown where the system clipboard can take an image) and its label. |
 | `show_overflow`, `show_undo`, `show_redo`, `show_share` | The overflow menu and its entries (Share is off by default). |
-| `text_undo`, `text_redo`, `text_share`, `text_more`, `text_back` | Labels for the overflow menu. |
-| `tap_selection_toggles_toolbar` | Tapping inside a selection keeps it and toggles the toolbar (default on). Turn off to let such taps collapse the selection as usual. |
+| `text_undo`, `text_redo`, `text_share`, `text_more`, `text_back` | Labels for the overflow menu; `text_back` (↩ by default) also leads out of a submenu. |
+| `text_page_prev`, `text_page_next` | The page buttons of a menu too long for the window (‹ and › by default). |
+| `too_wide_menu` | What a menu too wide for the window does: `PAGES` (the default) lays it out at full size in rows of cells and pages; `SHRINK` keeps one row and makes the whole bar smaller. |
+| `submenu_rows` | Rows a page of a submenu may take with `PAGES` (2 by default; 1 gives pages of one row). Each page is a grid: these rows, and as many columns as fit. |
+| `main_rows` | The same for the main row and the overflow menu (1 by default). |
+| `min_shrink` | The smallest the bar gets, as a share of its size (0.4 by default): with `SHRINK`, and when a single button is wider than the window. |
+| `tap_selection_toggles_toolbar` | Tapping inside a selection keeps it and toggles the toolbar (default on). Turn off to let such taps collapse the selection as usual. A control that gives up its focus on that tap (a view whose tap ends its text selection) keeps its selection ended: it is not put back. |
 | `height_mm` | Height of the bar in millimeters (default 7.5, like the platform text toolbar). Like the handles it keeps this physical size on any screen. |
 | `gap_mm` | Gap between the bar and the selection. |
 | `background_color`, `text_color`, `pressed_color` | Colors. |
@@ -133,7 +139,7 @@ MobileCaretToolbar.share_requested.connect(func(text): print("share: ", text))
 
 #### Your own buttons
 
-Add buttons to the toolbar and choose where they go. `index` is the position in the main row: 0 is the leftmost, and the built-in buttons move to the right. `-1` (the default) puts the button last, just before **···**. A button with children opens them as a submenu, with **‹** to go back.
+Add buttons to the toolbar and choose where they go. `index` is the position in the main row: 0 is the leftmost, and the built-in buttons move to the right. `-1` (the default) puts the button last, just before **···**. A button with children opens them as a submenu, with **↩** to go back.
 
 ```gdscript
 # One button, first in the row. The callback gets the focused control.
@@ -158,7 +164,7 @@ MobileCaretToolbar.clear_items()
 | `text` | The label. |
 | `index` | 0 = leftmost, -1 = last. Buttons with the same index keep the order they were added in. |
 | `callback` | Called with the focused control when the button is pressed. |
-| `children` | Dictionaries with the same keys (`id`, `text`, `callback`, `items`, `font`, `icon`). The button then opens a submenu. A child with `items` of its own opens a deeper submenu; ‹ goes back one level at a time. |
+| `children` | Dictionaries with the same keys (`id`, `text`, `callback`, `items`, `font`, `icon`). The button then opens a submenu. A child with `items` of its own opens a deeper submenu; ↩ goes back one level at a time. |
 | `when` | `"always"` (default), `"selection"` (only while text is selected) or `"caret"` (only without a selection). |
 | `font`, `icon` | An optional font for the label (for example one with special symbols), and an optional `Texture2D` shown before the label (or alone, with an empty label). |
 
@@ -207,7 +213,8 @@ The items take the keys `add_item` takes (`id`, `text`, `index`, `items`, `font`
 **The image** (`get_image()`, what Copy image copies): what `image_source` returns (a Callable giving
 an `Image` or a `Texture2D`, for an image that changes), else the control's own `get_image()`, else a
 `TextureRect`'s texture, else the control as it is on screen when the menu opens (before the toolbar
-covers it): a plot, a diagram, any drawn view.
+covers it): a plot, a diagram, any drawn view. A headless run draws no screen, so there that last
+one is `null` (asking for it would only print an engine error).
 
 **Interactive views.** A view whose own presses do something (a slider, a draggable point, a bit
 that flips, a node) answers `is_interactive_at(point: Vector2) -> bool` (a plot, a graph or a
@@ -311,10 +318,42 @@ caret_text_adapter.register_adapter(factory)
 caret_text_adapter.unregister_adapter(factory)
 ```
 
+## Keeping clear of the keyboard
+
+Godot does not resize the window when the phone's keyboard opens, so the field being typed in and
+the buttons at the bottom end up under it. `caret_keyboard_inset` (optional, in `Shared/`) fixes
+that: add it to the scene and give it the controls to lift. Their `offset_top` and `offset_bottom`
+follow the status bar, the navigation bar (the display's safe area, for an app drawn edge to edge)
+and the keyboard, and the focused text control is scrolled into sight in its nearest
+`ScrollContainer` when the keyboard opens or changes height. On a desktop it does nothing.
+
+```gdscript
+var inset := caret_keyboard_inset.new()
+inset.targets = [screens, overlay]   # anchored to the full rect; empty: the node's parent
+add_child(inset)
+inset.insets_changed.connect(func(top, bottom, keyboard): print(keyboard))
+if inset.is_keyboard_open():         # a text control has the focus and the keyboard is up
+	pass
+```
+
+| Member | Description |
+| --- | --- |
+| `targets` | The controls kept clear of the bars and the keyboard. Empty: the parent, when it is a `Control`. |
+| `use_safe_area` | Also keep clear of the status bar and the navigation bar (default on). |
+| `keep_focus_visible`, `focus_delay` | Scroll the focused field into sight after the keyboard opens or changes height (default on, after 0.05 s). |
+| `only_on_mobile` | Work only on Android and iOS (default on). |
+| `open_grace_ms` | How long the keyboard still counts as open after it closed (default 400 ms): Android may hide it just before a back gesture reaches the app, which should then only close the keyboard. |
+| `stale_keyboard_ms` | Android: Godot sets the keyboard's height back to 0 only from the keyboard's closing animation, so a keyboard that goes away without one kept its height, and the targets kept ending half way up an empty screen. While Godot reports a keyboard, the inset asks Android itself (`WindowInsets.isVisible(ime)`, Android 11 and later, through the Java bridge, at most every 100 ms); once Android has said "not shown" this long (default 500 ms; the closing animation lowers the height on its own meanwhile), the keyboard counts as closed. Negative: trust Godot alone. Where Android cannot answer, Godot's height is used. |
+| `insets_changed(top, bottom, keyboard)` | Emitted when any of them changes, in the targets' own units. |
+| `get_keyboard_height()`, `get_safe_insets()`, `get_bottom_lift()`, `get_uncovered_bar()` | The keyboard's height; the safe-area insets; how far the targets end above the bottom edge; the part of the navigation bar the keyboard leaves uncovered (for a sheet that reaches the bottom edge). |
+| `is_keyboard_open()` | A text control (a `LineEdit`, a `TextEdit` or a custom control with a caret delegate) has the focus and the keyboard is up, or was a moment ago. |
+| `simulate_keyboard_height`, `simulate_safe_area` | For tests: a keyboard and bars of these sizes instead of the device's (negative: the device's). |
+| `simulate_ime_shown` | For tests: what Android says about the keyboard (1 shown, 0 not shown; negative: ask the device). |
+
 ## Tests
 
 The test scenes are in [tests](../../tests): custom controls, the toolbar, carets, several carets,
-right-to-left text, project setups, viewports and focus. They need a window (handles, dragging and
+right-to-left text, project setups, viewports, focus and the keyboard inset. They need a window (handles, dragging and
 the toolbar are checked with real pointer events). One command creates a development project around
 this folder (when there is none), checks that every script compiles under strict typing, and runs
 every scene:
@@ -322,7 +361,10 @@ every scene:
 ```powershell
 .\run_tests.ps1                  # every suite
 .\run_tests.ps1 -Suite toolbar   # one suite
+.\run_tests.ps1 -Vsync           # every suite with vertical sync
 ```
+
+The README in `addons/MobileCaret/` (the one an installed copy carries) is made from the repository's README, without the screenshots: after editing the repository's README run `.\tests\readme_copy.ps1 -Write`; the `readme` suite fails while the copy is stale. One Godot process compiles every script for the strict typing check (`tests/check_warnings.ps1 -ErrorsOnly`). Suites in which nothing tested depends on time run without vertical sync (`$NoVsyncSuites` in `run_tests.ps1`): they wait for frames, and at 60 frames a second the waits took most of the run. A suite that checks a delay, a long press or a toolbar keeps it; `-Vsync` runs every suite with it.
 
 A suite passes only with no failures and no script error: a script that does not compile never runs
 its checks. Give Godot's console exe with `-Godot <path>` or the `GODOT` environment variable.
@@ -332,6 +374,7 @@ its checks. Give Godot's console exe with `-Godot <path>` or the `GODOT` environ
 * Handles respond to mouse input, so touch must be emulated as mouse input.
 
 ## Contributions
+
 Bug reports, ideas and pull requests are welcome.
 
 ## License
