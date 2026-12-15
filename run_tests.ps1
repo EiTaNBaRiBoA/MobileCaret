@@ -8,7 +8,8 @@ project when it is missing, imports it, checks that every script compiles under 
 dragging and the toolbar need one).
 
 A suite passes only with "0 failures" and no script error: a script that does not compile never
-runs its checks, so its suite could otherwise still say "0 failures".
+runs its checks, so its suite could otherwise still say "0 failures". An engine error or warning
+the run prints (ERROR: and WARNING: lines) fails it too.
 
   .\run_tests.ps1                   every suite
   .\run_tests.ps1 -Vsync            every suite with vertical sync ($NoVsyncSuites run without it)
@@ -155,9 +156,9 @@ foreach ($name in $scenes) {
 	Write-Step "Suite: $name"
 	$run = Invoke-Godot (@("--path", $Project) + (Get-FrameArgs $name) + @("res://$RepoName/tests/test_$name.tscn"))
 	$lines = $run.Text -split "`r?`n"
-	$errors = @($lines | Where-Object { $_ -match "SCRIPT ERROR|Parse Error" })
+	$errors = @($lines | Where-Object { $_ -match "SCRIPT ERROR|Parse Error|^ERROR:|^WARNING:" })
 	foreach ($line in $lines) {
-		if ($line -match "FAIL|SCRIPT ERROR|Parse Error") { Write-Host $line -ForegroundColor Red }
+		if ($line -match "FAIL|SCRIPT ERROR|Parse Error|^ERROR:|^WARNING:") { Write-Host $line -ForegroundColor Red }
 	}
 	$summary = $lines | Where-Object { $_ -match "\d+ checks, \d+ failures" } | Select-Object -Last 1
 	if ($run.TimedOut) {
@@ -171,7 +172,7 @@ foreach ($name in $scenes) {
 	}
 	$checks = [regex]::Match($summary, "(\d+) checks, (\d+) failures")
 	$passed = ($checks.Groups[2].Value -eq "0") -and ($errors.Count -eq 0)
-	Add-Result $name $passed "$($checks.Groups[1].Value) checks, $($checks.Groups[2].Value) failures, $($errors.Count) script errors"
+	Add-Result $name $passed "$($checks.Groups[1].Value) checks, $($checks.Groups[2].Value) failures, $($errors.Count) errors"
 }
 
 Write-Host ""
