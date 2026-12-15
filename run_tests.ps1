@@ -147,6 +147,15 @@ if ($Suite -eq "all" -or $Suite -eq "scripts") {
 	$ErrorActionPreference = $previous
 	$bad | ForEach-Object { Write-Host $_ }
 	Add-Result "scripts" ($bad.Count -eq 0) "$($scripts.Count) scripts, $($bad.Count) errors"
+	# A test file runs the test functions its own list calls: one that nothing calls never runs, and never fails.
+	$uncalled = @()
+	foreach ($file in Get-ChildItem (Join-Path $Repo "tests") -Recurse -Filter *.gd | Where-Object { $_.FullName -notlike "*tests\output*" }) {
+		$text = Get-Content -Raw $file.FullName
+		foreach ($m in [regex]::Matches($text, '(?m)^\s*(?:static\s+)?func\s+(_?test_\w+)\s*\(')) {
+			if ([regex]::Matches($text, "\b$($m.Groups[1].Value)\b").Count -lt 2) { $uncalled += "$($file.Name): $($m.Groups[1].Value)" }
+		}
+	}
+	Add-Result "called" ($uncalled.Count -eq 0) $(if ($uncalled.Count) { "never called: " + ($uncalled -join ", ") } else { "every test function is called" })
 }
 
 # 4. Test scenes (in a window).
