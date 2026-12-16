@@ -340,6 +340,7 @@ if inset.is_keyboard_open():         # a text control has the focus and the keyb
 | --- | --- |
 | `targets` | The controls kept clear of the bars and the keyboard. Empty: the parent, when it is a `Control`. |
 | `use_safe_area` | Also keep clear of the status bar and the navigation bar (default on). |
+| `safe_area_interval_ms` | How often (ms) the safe area is read again, besides at once when the window changes size (default 250). The inset runs every frame, and on Android each read is a call into Java. |
 | `keep_focus_visible`, `focus_delay` | Scroll the focused field into sight after the keyboard opens or changes height (default on, after 0.05 s). |
 | `only_on_mobile` | Work only on Android and iOS (default on). |
 | `open_grace_ms` | How long the keyboard still counts as open after it closed (default 400 ms): Android may hide it just before a back gesture reaches the app, which should then only close the keyboard. |
