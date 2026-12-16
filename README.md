@@ -378,7 +378,7 @@ every scene:
 
 ```powershell
 .\run_tests.ps1                  # every suite
-.\run_tests.ps1 -Suite toolbar   # one suite
+.\run_tests.ps1 -Suite toolbar   # one suite (a name of no suite fails the run)
 .\run_tests.ps1 -Vsync           # every suite with vertical sync
 ```
 

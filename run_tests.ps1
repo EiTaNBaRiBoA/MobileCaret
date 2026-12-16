@@ -184,6 +184,13 @@ foreach ($name in $scenes) {
 	Add-Result $name $passed "$($checks.Groups[1].Value) checks, $($checks.Groups[2].Value) failures, $($errors.Count) errors"
 }
 
+# A -Suite name that matches no suite ran nothing: that is not a pass (a misspelled name printed
+# "All suites passed", 2026-12-16).
+if ($Results.Count -eq 0) {
+	Write-Host "No suite is named '$Suite': nothing was run." -ForegroundColor Red
+	exit 1
+}
+
 Write-Host ""
 foreach ($r in $Results) {
 	$color = if ($r.Result -eq "PASS") { "Green" } else { "Red" }
