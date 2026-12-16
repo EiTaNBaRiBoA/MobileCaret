@@ -38,6 +38,9 @@ signal insets_changed(top: float, bottom: float, keyboard: float)
 ## animation lowers the height on its own meanwhile), the keyboard counts as closed. Negative: trust
 ## Godot alone.
 @export var stale_keyboard_ms: int = 500
+## The safe area is read again at most this often (ms), and at once when the window's size changes:
+## on Android each read is a call into Java, and the inset runs every frame.
+@export var safe_area_interval_ms: int = 250
 ## Tests: a keyboard of this height (in the targets' units) and a safe area of these insets, instead
 ## of the device's. Negative: the device's.
 var simulate_keyboard_height: float = -1.0
@@ -54,6 +57,11 @@ var _applied: bool = false
 var _hidden_since_ms: int = -1
 var _ime_asked_ms: int = -100000
 var _ime_answer: bool = true
+## Tests: how many times the safe area was read from the display.
+var safe_area_reads: int = 0
+var _safe: Rect2i = Rect2i()
+var _safe_window: Vector2i = Vector2i(-1, -1)
+var _safe_read_ms: int = -100000
 
 
 func _ready() -> void:
@@ -91,7 +99,13 @@ func update() -> void:
 		bottom = simulate_safe_area.y
 	elif use_safe_area and not simulated:
 		var win: Vector2i = DisplayServer.window_get_size()
-		var safe: Rect2i = DisplayServer.get_display_safe_area()
+		var now: int = Time.get_ticks_msec()
+		if win != _safe_window or now - _safe_read_ms >= safe_area_interval_ms:
+			safe_area_reads += 1
+			_safe = DisplayServer.get_display_safe_area()
+			_safe_window = win
+			_safe_read_ms = now
+		var safe: Rect2i = _safe
 		if safe.size.x > 0 and safe.size.y > 0:
 			top = maxf(0.0, float(safe.position.y)) / scale
 			bottom = maxf(0.0, float(win.y - safe.end.y)) / scale

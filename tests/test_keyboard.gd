@@ -17,6 +17,7 @@ func _ready() -> void:
 	await _test_focus_into_view()
 	await _test_keyboard_open()
 	await _test_stale_keyboard()
+	await _test_safe_area_reads()
 	print("\n%d checks, %d failures" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -205,6 +206,30 @@ func _test_stale_keyboard() -> void:
 	# the Java bridge gives Android's boolean as 1 or 0 (seen on a phone): 0 is "not shown"
 	_check(caret_keyboard_inset._ime_answer_from(0) == false and caret_keyboard_inset._ime_answer_from(1) == true, "Android's answer as the bridge gives it: 0 not shown, 1 shown")
 	_check(caret_keyboard_inset._ime_answer_from(false) == false and caret_keyboard_inset._ime_answer_from(null) == true, "a bool counts as is; no answer (a failed call) counts as shown")
+	inset.queue_free()
+	screens.queue_free()
+	await _frames(1)
+
+
+# The inset runs every frame. On Android the safe area is a call into Java, and it changes only when
+# the screen turns or the window changes size: it is read at most every safe_area_interval_ms, and
+# at once when the window's size changes (an idle app read it on every frame).
+func _test_safe_area_reads() -> void:
+	var screens: Control = _full_rect()
+	var inset: caret_keyboard_inset = caret_keyboard_inset.new()
+	inset.targets = [screens]
+	inset.keep_focus_visible = false
+	# a desktop measures the safe area too, as a phone does
+	inset.only_on_mobile = false
+	add_child(inset)
+	await _frames(1)
+	var reads_before: int = inset.safe_area_reads
+	await _frames(10)
+	_check(inset.safe_area_reads - reads_before <= 1, "ten frames read the safe area at most once (%d reads)" % (inset.safe_area_reads - reads_before))
+	var reads_then: int = inset.safe_area_reads
+	await get_tree().create_timer(inset.safe_area_interval_ms / 1000.0 + 0.1).timeout
+	await _frames(2)
+	_check(inset.safe_area_reads > reads_then, "after the interval it is read again (a turned screen is seen)")
 	inset.queue_free()
 	screens.queue_free()
 	await _frames(1)
