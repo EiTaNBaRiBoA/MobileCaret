@@ -163,9 +163,18 @@ $scenes = @("custom", "toolbar", "carets", "multicaret", "bidi", "setups", "view
 foreach ($name in $scenes) {
 	if ($Suite -ne "all" -and $Suite -ne $name) { continue }
 	Write-Step "Suite: $name"
-	$run = Invoke-Godot (@("--path", $Project) + (Get-FrameArgs $name) + @("res://$RepoName/tests/test_$name.tscn"))
-	$lines = $run.Text -split "`r?`n"
-	$errors = @($lines | Where-Object { $_ -match "SCRIPT ERROR|Parse Error|^ERROR:|^WARNING:" })
+	$attempt = 0
+	do {
+		$attempt += 1
+		$run = Invoke-Godot (@("--path", $Project) + (Get-FrameArgs $name) + @("res://$RepoName/tests/test_$name.tscn"))
+		$lines = $run.Text -split "`r?`n"
+		$errors = @($lines | Where-Object { $_ -match "SCRIPT ERROR|Parse Error|^ERROR:|^WARNING:" })
+		# Another program (a clipboard manager, a remote desktop) can hold the Windows clipboard for a
+		# moment, and Godot then prints "Unable to open clipboard." A suite whose only engine errors are
+		# that line is run once more, and its result says so; a second time fails it.
+		$locked = $errors.Count -gt 0 -and @($errors | Where-Object { $_ -notmatch "Unable to open clipboard" }).Count -eq 0
+		if ($locked -and $attempt -lt 2) { Write-Host "Another program held the clipboard: running $name again." -ForegroundColor Yellow }
+	} while ($locked -and $attempt -lt 2)
 	foreach ($line in $lines) {
 		if ($line -match "FAIL|SCRIPT ERROR|Parse Error|^ERROR:|^WARNING:") { Write-Host $line -ForegroundColor Red }
 	}
@@ -181,7 +190,8 @@ foreach ($name in $scenes) {
 	}
 	$checks = [regex]::Match($summary, "(\d+) checks, (\d+) failures")
 	$passed = ($checks.Groups[2].Value -eq "0") -and ($errors.Count -eq 0)
-	Add-Result $name $passed "$($checks.Groups[1].Value) checks, $($checks.Groups[2].Value) failures, $($errors.Count) errors"
+	$again = if ($attempt -gt 1) { " (run twice: the clipboard was held)" } else { "" }
+	Add-Result $name $passed "$($checks.Groups[1].Value) checks, $($checks.Groups[2].Value) failures, $($errors.Count) errors$again"
 }
 
 # A -Suite name that matches no suite ran nothing: that is not a pass (a misspelled name printed

@@ -384,8 +384,8 @@ every scene:
 
 The README in `addons/MobileCaret/` (the one an installed copy carries) is made from the repository's README, without the screenshots: after editing the repository's README run `.\tests\readme_copy.ps1 -Write`; the `readme` suite fails while the copy is stale. One Godot process compiles every script for the strict typing check (`tests/check_warnings.ps1 -ErrorsOnly`). Suites in which nothing tested depends on time run without vertical sync (`$NoVsyncSuites` in `run_tests.ps1`): they wait for frames, and at 60 frames a second the waits took most of the run. A suite that checks a delay, a long press or a toolbar keeps it; `-Vsync` runs every suite with it.
 
-A suite passes only with no failures and no script error: a script that does not compile never runs
-its checks. The `called` suite fails on a `test_` function that nothing calls (each test file lists the
+A suite passes only with no failures, no script error and no other engine error or warning in its
+output: a script that does not compile never runs its checks. When the only errors are "Unable to open clipboard." (another program held the Windows clipboard for a moment), the suite runs once more, and its result says "run twice"; a second time fails it. The `called` suite fails on a `test_` function that nothing calls (each test file lists the
 ones it runs). Give Godot's console exe with `-Godot <path>` or the `GODOT` environment variable.
 
 ## Compatibility
