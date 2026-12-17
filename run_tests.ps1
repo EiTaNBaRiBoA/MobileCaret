@@ -151,8 +151,11 @@ if ($Suite -eq "all" -or $Suite -eq "scripts") {
 	$uncalled = @()
 	foreach ($file in Get-ChildItem (Join-Path $Repo "tests") -Recurse -Filter *.gd | Where-Object { $_.FullName -notlike "*tests\output*" }) {
 		$text = Get-Content -Raw $file.FullName
+		# its name must be used outside comments and strings, not only in its definition: a name in a comment or a
+		# string counted as a call before, so a test mentioned there and never run passed
+		$code = [regex]::Replace($text, '"""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|#[^\n]*', '')
 		foreach ($m in [regex]::Matches($text, '(?m)^\s*(?:static\s+)?func\s+(_?test_\w+)\s*\(')) {
-			if ([regex]::Matches($text, "\b$($m.Groups[1].Value)\b").Count -lt 2) { $uncalled += "$($file.Name): $($m.Groups[1].Value)" }
+			if ([regex]::Matches($code, "(?<!func\s+)\b$($m.Groups[1].Value)\b").Count -lt 1) { $uncalled += "$($file.Name): $($m.Groups[1].Value)" }
 		}
 	}
 	Add-Result "called" ($uncalled.Count -eq 0) $(if ($uncalled.Count) { "never called: " + ($uncalled -join ", ") } else { "every test function is called" })
